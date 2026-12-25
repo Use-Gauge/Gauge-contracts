@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Use-Gauge/Gauge-contracts/schema/gauge-v0.json",
+  "title": "Gauge data contract, version 0",
+  "description": "What Gauge's repositories hand to each other. Validate against one of the entries in $defs whose name matches the document.",
+  "$defs": {
+    "decimal": {
+      "description": "An exact decimal, as text so that no reader rounds it. Zero has no sign.",
+      "type": "string",
+      "pattern": "^(?!-0(\\.0+)?$)-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+    },
+    "amount": {
+      "description": "A ledger amount: never negative, at most seven places.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,7})?$"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|\\+00:00)$"
+    },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "asset": { "type": "string", "pattern": "^(native|[A-Za-z0-9]{1,12}:G[A-Z2-7]{55})$" },
+    "ledger": { "type": "integer", "minimum": 1 },
+    "moment": {
+      "type": "object",
+      "properties": { "at": { "$ref": "#/$defs/time" }, "ledger": { "$ref": "#/$defs/ledger" } },
+      "required": ["at", "ledger"],
+      "additionalProperties": false
+    },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "taken_at": { "$ref": "#/$defs/time" },
+        "source": { "type": "string", "minLength": 1 },
+        "content_sha256": { "$ref": "#/$defs/hash" },
+        "ledger_low": { "$ref": "#/$defs/ledger" },
+        "ledger_high": { "$ref": "#/$defs/ledger" }
+      },
+      "required": ["id", "taken_at", "source", "content_sha256"],
+      "additionalProperties": false
+    },
+    "snapshots": { "type": "array", "items": { "$ref": "#/$defs/snapshot" } },
+    "pool": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/hash" },
+        "asset_a": { "$ref": "#/$defs/asset" },
+        "asset_b": { "$ref": "#/$defs/asset" },
+        "fee_bp": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "reserve_a": { "$ref": "#/$defs/amount" },
+        "reserve_b": { "$ref": "#/$defs/amount" },
+        "total_shares": { "$ref": "#/$defs/amount" }
+      },
+      "required": ["id", "asset_a", "asset_b", "fee_bp"],
+      "dependentRequired": {
+        "reserve_a": ["reserve_b", "total_shares"],
+        "reserve_b": ["reserve_a", "total_shares"],
+        "total_shares": ["reserve_a", "reserve_b"]
+      },
+      "additionalProperties": false
+    },
+    "pools": {
+      "type": "object",
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/pool" } },
+        "next_cursor": { "type": ["string", "null"] }
+      },
+      "required": ["items"],
+      "additionalProperties": false
+    },
+    "metric": {
+      "description": "Either a value or the reason there is none. Never both, never neither.",
+      "type": "object",
+      "properties": {
+        "metric": {
+          "enum": ["il", "fee_yield", "net_pnl", "hhi", "top_holder_share", "max_drawdown", "realised_vol"]
+        },
+        "layer": { "const": 2 },
+        "since": {
+          "description": "When the measured window began, for a metric that compares two moments.",
+          "$ref": "#/$defs/moment"
+        },
+        "status": { "enum": ["OK", "UNKNOWN"] },
+        "value": { "$ref": "#/$defs/decimal" },
+        "unit": { "type": "string", "minLength": 1 },
+        "reason": {
+          "enum": [
+            "entry_basis_unrecoverable", "pool_drained", "holder_set_incomplete",
+            "single_holder", "insufficient_observations", "input_not_recorded"
+          ]
+        },
+        "formula_url": { "type": "string", "pattern": "^https://" }
+      },
+      "required": ["metric", "layer", "status"],
+      "additionalProperties": false,
+      "if": { "properties": { "status": { "const": "OK" } } },
+      "then": { "required": ["value", "unit"], "properties": { "reason": false } },
+      "else": { "required": ["reason"], "properties": { "value": false } }
+    },
+    "pool_metrics": {
+      "type": "object",
+      "properties": {
+        "pool_id": { "$ref": "#/$defs/hash" },
+        "snapshot": { "$ref": "#/$defs/snapshot" },
+        "metrics": { "type": "array", "items": { "$ref": "#/$defs/metric" } }
+      },
+      "required": ["pool_id", "snapshot", "metrics"],
+      "additionalProperties": false
+    },
+    "estimate": {
+      "description": "A range for an outcome that has not happened yet, or the reason there is none.",
+      "type": "object",
+      "properties": {
+        "pool_id": { "$ref": "#/$defs/hash" },
+        "metric": { "const": "net_pnl" },
+        "layer": { "const": 3 },
+        "from": { "$ref": "#/$defs/moment" },
+        "horizon_days": { "type": "integer", "minimum": 1 },
+        "status": { "enum": ["OK", "UNKNOWN"] },
+        "lower": { "$ref": "#/$defs/decimal" },
+        "upper": { "$ref": "#/$defs/decimal" },
+        "reason": { "enum": ["insufficient_history", "input_not_recorded"] }
+      },
+      "required": ["pool_id", "metric", "layer", "from", "horizon_days", "status"],
+      "additionalProperties": false,
+      "if": { "properties": { "status": { "const": "OK" } } },
+      "then": { "required": ["lower", "upper"], "properties": { "reason": false } },
+      "else": { "required": ["reason"], "properties": { "lower": false, "upper": false } }
+    },
+    "estimates": {
+      "description": "Estimates from one model, with the evidence for trusting them.",
+      "type": "object",
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "input_sha256": { "$ref": "#/$defs/hash" },
+        "stated_coverage": {
+          "description": "The share of outcomes the ranges are meant to contain.",
+          "$ref": "#/$defs/decimal"
+        },
+        "trained_on": {
+          "type": "object",
+          "properties": {
+            "outcomes": { "type": "integer", "minimum": 0 },
+            "pools": { "type": "integer", "minimum": 0 },
+            "weeks": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["outcomes", "pools", "weeks"],
+          "additionalProperties": false
+        },
+        "backtest": {
+          "description": "How past ranges did. Null when there was not enough history to test.",
+          "type": ["object", "null"],
+          "properties": {
+            "observed_coverage": { "$ref": "#/$defs/decimal" },
+            "standard_error": { "$ref": "#/$defs/decimal" },
+            "outcomes": { "type": "integer", "minimum": 1 },
+            "weeks": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["observed_coverage", "standard_error", "outcomes", "weeks"],
+          "additionalProperties": false
+        },
+        "estimates": { "type": "array", "items": { "$ref": "#/$defs/estimate" } }
+      },
+      "required": ["model", "input_sha256", "stated_coverage", "trained_on", "backtest", "estimates"],
+      "additionalProperties": false
+    }
+  }
+}
