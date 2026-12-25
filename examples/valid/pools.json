@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "abababababababababababababababababababababababababababababababab",
+      "asset_a": "native",
+      "asset_b": "TEST:GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "fee_bp": 30,
+      "reserve_a": "1000.0000000",
+      "reserve_b": "250.5",
+      "total_shares": "500"
+    },
+    {
+      "id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "asset_a": "native",
+      "asset_b": "OTHER:GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "fee_bp": 30
+    }
+  ],
+  "next_cursor": null
+}
