@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: Gauge read API
+  version: 0.1.0-draft
+  description: >
+    Draft, spec only; no server implements it yet. Every metric value is an
+    envelope: a status, a value when status is OK, and a reason when it is not.
+    UNKNOWN is never encoded as 0, null-as-zero or an empty string. Amounts are
+    decimal strings, never JSON numbers, so no client float-rounds money.
+servers:
+  - url: https://example.invalid/v0
+    description: placeholder; no deployment exists
+paths:
+  /pools:
+    get:
+      summary: List in-scope pools
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: A page of pools
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/Pool"}}
+                  next_cursor: {type: string, nullable: true}
+  /pools/{pool_id}:
+    get:
+      summary: One pool
+      parameters: [{$ref: "#/components/parameters/PoolId"}]
+      responses:
+        "200":
+          description: The pool
+          content: {application/json: {schema: {$ref: "#/components/schemas/Pool"}}}
+        "404": {description: Unknown pool id}
+  /pools/{pool_id}/metrics:
+    get:
+      summary: Metric values for a pool, as of one snapshot
+      parameters:
+        - {$ref: "#/components/parameters/PoolId"}
+        - {name: snapshot, in: query, description: Snapshot id; defaults to the latest, schema: {type: string}}
+      responses:
+        "200":
+          description: >
+            Metric envelopes. A metric that compares two moments appears once
+            for each `since`; every other metric appears once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pool_id, snapshot, metrics]
+                properties:
+                  pool_id: {type: string}
+                  snapshot: {$ref: "#/components/schemas/SnapshotMeta"}
+                  metrics:
+                    type: array
+                    items: {$ref: "#/components/schemas/MetricValue"}
+  /snapshots:
+    get:
+      summary: Snapshot metadata, newest first
+      responses:
+        "200":
+          description: Snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/SnapshotMeta"}
+components:
+  parameters:
+    PoolId:
+      name: pool_id
+      in: path
+      required: true
+      description: 64-hex liquidity pool id
+      schema: {type: string, pattern: "^[0-9a-f]{64}$"}
+  schemas:
+    Pool:
+      type: object
+      required: [id, asset_a, asset_b, fee_bp]
+      properties:
+        id: {type: string}
+        asset_a: {type: string, description: "'native' or CODE:ISSUER"}
+        asset_b: {type: string}
+        fee_bp: {type: integer, example: 30}
+        reserve_a: {type: string, description: decimal string}
+        reserve_b: {type: string, description: decimal string}
+        total_shares: {type: string}
+    SnapshotMeta:
+      type: object
+      required: [id, taken_at, source, content_sha256]
+      properties:
+        id: {type: string}
+        taken_at: {type: string, format: date-time}
+        source: {type: string, description: "e.g. horizon.stellar.org"}
+        content_sha256: {type: string, description: hash of the recorded input the values derive from}
+        ledger_high: {type: integer}
+        ledger_low: {type: integer}
+    MetricValue:
+      type: object
+      required: [metric, layer, status]
+      description: >
+        If status is OK, `value` is present and `reason` absent. If UNKNOWN,
+        `reason` is present and `value` absent. Clients must not substitute zero.
+      properties:
+        metric: {type: string, enum: [il, fee_yield, net_pnl, hhi, top_holder_share, max_drawdown, realised_vol]}
+        layer: {type: integer, enum: [2], description: "2 = deterministic calculation. 3 is reserved for gauge-ai."}
+        since:
+          type: object
+          description: When the measured window began, for a metric that compares two moments.
+          required: [at, ledger]
+          properties:
+            at: {type: string, format: date-time}
+            ledger: {type: integer}
+        status: {type: string, enum: [OK, UNKNOWN]}
+        value: {type: string, description: decimal string; realised_vol is a statistic and is a decimal string of a float}
+        unit: {type: string, example: fraction}
+        reason: {$ref: "#/components/schemas/ReasonCode"}
+        formula_url: {type: string, description: link to docs/metrics.md anchor}
+    ReasonCode:
+      type: string
+      enum:
+        - entry_basis_unrecoverable
+        - pool_drained
+        - holder_set_incomplete
+        - single_holder
+        - insufficient_observations
+        - input_not_recorded

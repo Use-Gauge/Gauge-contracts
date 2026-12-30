@@ -1,0 +1,41 @@
+{
+  "pool_id": "abababababababababababababababababababababababababababababababab",
+  "snapshot": {
+    "id": "2026-01-08",
+    "taken_at": "2026-01-08T00:00:00Z",
+    "source": "example.invalid",
+    "content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "ledger_low": 100,
+    "ledger_high": 200
+  },
+  "metrics": [
+    {
+      "metric": "net_pnl",
+      "layer": 2,
+      "since": {
+        "at": "2026-01-01T00:00:00Z",
+        "ledger": 100
+      },
+      "status": "OK",
+      "value": "0",
+      "unit": "fraction"
+    },
+    {
+      "metric": "il",
+      "layer": 2,
+      "since": {
+        "at": "2026-01-01T00:00:00Z",
+        "ledger": 100
+      },
+      "status": "OK",
+      "value": "-0.0571909",
+      "unit": "fraction"
+    },
+    {
+      "metric": "hhi",
+      "layer": 2,
+      "status": "UNKNOWN",
+      "reason": "holder_set_incomplete"
+    }
+  ]
+}

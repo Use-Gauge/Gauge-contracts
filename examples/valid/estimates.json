@@ -1,0 +1,43 @@
+{
+  "model": "example",
+  "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "stated_coverage": "0.90",
+  "trained_on": {
+    "outcomes": 400,
+    "pools": 25,
+    "weeks": 30
+  },
+  "backtest": {
+    "observed_coverage": "0.880",
+    "standard_error": "0.021",
+    "outcomes": 300,
+    "weeks": 12
+  },
+  "estimates": [
+    {
+      "pool_id": "abababababababababababababababababababababababababababababababab",
+      "metric": "net_pnl",
+      "layer": 3,
+      "from": {
+        "at": "2026-01-08T00:00:00Z",
+        "ledger": 200
+      },
+      "horizon_days": 7,
+      "status": "OK",
+      "lower": "-0.0100",
+      "upper": "0.0020"
+    },
+    {
+      "pool_id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "metric": "net_pnl",
+      "layer": 3,
+      "from": {
+        "at": "2026-01-08T00:00:00Z",
+        "ledger": 200
+      },
+      "horizon_days": 7,
+      "status": "UNKNOWN",
+      "reason": "input_not_recorded"
+    }
+  ]
+}
